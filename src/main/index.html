@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Vehicle Service Records</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 20px;
+            background: #f0f4f8;
+            color: #333;
+        }
+
+        h2 {
+            color: #0077b6;
+        }
+
+        .section {
+            background: #ffffff;
+            padding: 20px;
+            margin-bottom: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+
+        input, button {
+            padding: 8px 12px;
+            margin-right: 10px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            background-color: #0077b6;
+            color: #fff;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        button:hover {
+            background-color: #023e8a;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-top: 15px;
+        }
+
+        th, td {
+            border: 1px solid #ccc;
+            padding: 10px;
+            text-align: left;
+        }
+
+        th {
+            background-color: #0077b6;
+            color: white;
+        }
+
+        #error, #typeResult, #deleteResult {
+            color: red;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="section">
+    <h2>Search Vehicles by Service Year</h2>
+    <input type="text" id="yearInput" placeholder="Enter service year e.g., 2025">
+    <button id="searchBtn">Search</button>
+    <div id="error"></div>
+
+    <table id="vehiclesTable">
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Owner Name</th>
+            <th>Service Year</th>
+            <th>Vehicle Type</th>
+        </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<div class="section">
+    <h2>Get Vehicle Type by Service ID</h2>
+    <input type="text" id="serviceId" placeholder="Enter service ID">
+    <button id="getTypeBtn">Get Vehicle Type</button>
+    <div id="typeResult"></div>
+</div>
+
+<div class="section">
+    <h2>Delete Vehicles by Year</h2>
+    <input type="text" id="deleteYear" placeholder="Enter year to delete">
+    <button id="deleteBtn">Delete</button>
+    <div id="deleteResult"></div>
+</div>
+
+<script>
+    const backendUrl = "http://localhost:8081/api/vehicles";
+
+    // Fetch vehicles by year
+    async function fetchVehicles() {
+        const year = document.getElementById('yearInput').value.trim();
+        const errorDiv = document.getElementById('error');
+        const tbody = document.querySelector('#vehiclesTable tbody');
+        tbody.innerHTML = '';
+        errorDiv.textContent = '';
+
+        if (!year) {
+            errorDiv.textContent = 'Please enter a year.';
+            return;
+        }
+
+        try {
+            const response = await fetch(`${backendUrl}/year/${year}`);
+            if (!response.ok) {
+                errorDiv.textContent = response.status === 404 ? 'No vehicles found.' : 'Error fetching data.';
+                return;
+            }
+
+            const data = await response.json();
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4">No vehicles found</td></tr>';
+                return;
+            }
+
+            data.forEach(vehicle => {
+                const row = `<tr>
+                    <td>${vehicle.id}</td>
+                    <td>${vehicle.ownerName}</td>
+                    <td>${vehicle.serviceYear}</td>
+                    <td>${vehicle.vehicleType}</td>
+                </tr>`;
+                tbody.innerHTML += row;
+            });
+        } catch (err) {
+            errorDiv.textContent = 'Failed to fetch. Make sure backend is running and CORS is enabled.';
+            console.error(err);
+        }
+    }
+
+    // Get vehicle type by ID
+    async function getVehicleType() {
+        const serviceId = document.getElementById('serviceId').value.trim();
+        const typeResult = document.getElementById('typeResult');
+        typeResult.textContent = '';
+
+        if (!serviceId) {
+            typeResult.textContent = 'Please enter a service ID.';
+            return;
+        }
+
+        try {
+            const response = await fetch(`${backendUrl}/type/${serviceId}`);
+            if (!response.ok) throw new Error('Vehicle not found');
+            const data = await response.text();
+            typeResult.textContent = `Vehicle Type: ${data}`;
+        } catch (err) {
+            typeResult.textContent = err.message;
+            console.error(err);
+        }
+    }
+
+    // Delete vehicles by year
+    async function deleteVehicles() {
+        const year = document.getElementById('deleteYear').value.trim();
+        const deleteResult = document.getElementById('deleteResult');
+        deleteResult.textContent = '';
+
+        if (!year) {
+            deleteResult.textContent = 'Please enter a year.';
+            return;
+        }
+
+        try {
+            const response = await fetch(`${backendUrl}/year/${year}`, {
+                method: 'DELETE'
+            });
+            if (!response.ok) throw new Error('Failed to delete vehicles');
+            const message = await response.text();
+            deleteResult.style.color = 'green';
+            deleteResult.textContent = message;
+        } catch (err) {
+            deleteResult.style.color = 'red';
+            deleteResult.textContent = err.message;
+            console.error(err);
+        }
+    }
+
+    document.getElementById('searchBtn').addEventListener('click', fetchVehicles);
+    document.getElementById('getTypeBtn').addEventListener('click', getVehicleType);
+    document.getElementById('deleteBtn').addEventListener('click', deleteVehicles);
+</script>
+</body>
+</html>
+

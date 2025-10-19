@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Vehicle Service Center</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(to right, #83a4d4, #b6fbff);
+            margin: 0;
+            padding: 0;
+            color: #333;
+        }
+        .container {
+            width: 90%;
+            margin: 20px auto;
+            padding: 20px;
+            background: #ffffffcc;
+            border-radius: 12px;
+            box-shadow: 0px 0px 15px rgba(0,0,0,0.2);
+        }
+        h1, h2 {
+            text-align: center;
+            color: #1a1a2e;
+        }
+        label {
+            font-weight: bold;
+        }
+        input, select, button {
+            padding: 8px;
+            margin: 5px 0 15px 0;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+        }
+        button {
+            background-color: #1a73e8;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #155ab6;
+        }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-top: 15px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: center;
+        }
+        th {
+            background-color: #1a73e8;
+            color: white;
+        }
+        tr:nth-child(even) { background-color: #f2f2f2; }
+        #error {
+            color: red;
+            font-weight: bold;
+            margin: 10px 0;
+            text-align: center;
+        }
+        .form-section {
+            margin-bottom: 30px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Vehicle Service Center</h1>
+
+        <!-- Add Vehicle Section -->
+        <div class="form-section">
+            <h2>Add Vehicle Service Record</h2>
+            <label>Owner Name:</label>
+            <input type="text" id="ownerName" placeholder="Owner Name">
+            <label>Service Year:</label>
+            <input type="text" id="serviceYear" placeholder="2025">
+            <label>Vehicle Type:</label>
+            <input type="text" id="vehicleType" placeholder="Car, Bike, Truck...">
+            <button onclick="addVehicle()">Add Vehicle</button>
+            <div id="addError"></div>
+        </div>
+
+        <!-- Fetch Vehicles by Year -->
+        <div class="form-section">
+            <h2>View Vehicles by Service Year</h2>
+            <label>Enter Year:</label>
+            <input type="text" id="yearInput" placeholder="e.g., 2025">
+            <button onclick="fetchVehicles()">Search</button>
+            <div id="error"></div>
+            <table id="vehiclesTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Owner Name</th>
+                        <th>Service Year</th>
+                        <th>Vehicle Type</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- Get Vehicle Type by ID -->
+        <div class="form-section">
+            <h2>Get Vehicle Type by Service ID</h2>
+            <label>Enter Service ID:</label>
+            <input type="text" id="serviceId" placeholder="Service ID">
+            <button onclick="getVehicleType()">Get Vehicle Type</button>
+            <div id="typeResult"></div>
+        </div>
+
+        <!-- Delete Vehicles by Year -->
+        <div class="form-section">
+            <h2>Delete Vehicles by Service Year</h2>
+            <label>Enter Year:</label>
+            <input type="text" id="deleteYear" placeholder="e.g., 2023">
+            <button onclick="deleteVehicles()">Delete</button>
+            <div id="deleteResult"></div>
+        </div>
+    </div>
+
+    <script>
+        const backendUrl = "http://localhost:8081/api/vehicles";
+
+        // Add vehicle
+        async function addVehicle() {
+            const ownerName = document.getElementById('ownerName').value.trim();
+            const serviceYear = document.getElementById('serviceYear').value.trim();
+            const vehicleType = document.getElementById('vehicleType').value.trim();
+            const addError = document.getElementById('addError');
+            addError.textContent = '';
+
+            if (!ownerName || !serviceYear || !vehicleType) {
+                addError.textContent = "All fields are required!";
+                return;
+            }
+
+            try {
+                const response = await fetch(backendUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ownerName, serviceYear, vehicleType })
+                });
+
+                if (!response.ok) throw new Error("Failed to add vehicle.");
+                const data = await response.json();
+                alert(`Vehicle added with ID: ${data.id}`);
+            } catch (err) {
+                addError.textContent = err.message;
+                console.error(err);
+            }
+        }
+
+        // Fetch vehicles by year
+        async function fetchVehicles() {
+            const year = document.getElementById('yearInput').value.trim();
+            const errorDiv = document.getElementById('error');
+            const tbody = document.querySelector('#vehiclesTable tbody');
+            tbody.innerHTML = '';
+            errorDiv.textContent = '';
+
+            if (!year) {
+                errorDiv.textContent = 'Please enter a year.';
+                return;
+            }
+
+            try {
+                const response = await fetch(`${backendUrl}/year/${year}`);
+                if (!response.ok) throw new Error('No vehicles found');
+                const data = await response.json();
+
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4">No vehicles found</td></tr>';
+                    return;
+                }
+
+                data.forEach(vehicle => {
+                    tbody.innerHTML += `<tr>
+                        <td>${vehicle.id}</td>
+                        <td>${vehicle.ownerName}</td>
+                        <td>${vehicle.serviceYear}</td>
+                        <td>${vehicle.vehicleType}</td>
+                    </tr>`;
+                });
+            } catch (err) {
+                errorDiv.textContent = 'Failed to fetch. Make sure backend is running and CORS is enabled.';
+                console.error(err);
+            }
+        }
+
+        // Get vehicle type by ID
+        async function getVehicleType() {
+            const serviceId = document.getElementById('serviceId').value.trim();
+            const typeResult = document.getElementById('typeResult');
+            typeResult.textContent = '';
+
+            if (!serviceId) {
+                typeResult.textContent = "Please enter a service ID.";
+                return;
+            }
+
+            try {
+                const response = await fetch(`${backendUrl}/type/${serviceId}`);
+                if (!response.ok) throw new Error('Vehicle not found');
+                const data = await response.json();
+                typeResult.textContent = `Vehicle Type: ${data}`;
+            } catch (err) {
+                typeResult.textContent = err.message;
+                console.error(err);
+            }
+        }
+
+        // Delete vehicles by year
+        async function deleteVehicles() {
+            const year = document.getElementById('deleteYear').value.trim();
+            const deleteResult = document.getElementById('deleteResult');
+            deleteResult.textContent = '';
+
+            if (!year) {
+                deleteResult.textContent = "Please enter a year.";
+                return;
+            }
+
+            try {
+                const response = await fetch(`${backendUrl}/year/${year}`, { method: 'DELETE' });
+                if (!response.ok) throw new Error('Failed to delete vehicles');
+                const message = await response.text();
+                deleteResult.textContent = message;
+            } catch (err) {
+                deleteResult.textContent = err.message;
+                console.error(err);
+            }
+        }
+    </script>
+</body>
+</html>
